@@ -4,6 +4,16 @@
 
 Inspect an Ethernet capture or watch a rolling window of local IPv4 traffic. The dashboard shows which services a flow may belong to, what evidence supports the label, and which traffic patterns deserve a closer look.
 
+## Live Wi-Fi capture on Windows
+
+![Windows Wi-Fi dashboard showing 21 flows and packet counts for YouTube, WhatsApp and Google](live-wifi.webp)
+
+The dashboard recorded **6.207 Mbps received** and **21 flows** in the latest analysis window. It attributed 261 packets to YouTube, 19 to WhatsApp and 11 to Google. The YouTube label came from a hostname seen earlier on the same flow.
+
+The monitor retained all 5,997 captured frames in its buffer at this point. The application counts cover only the rolling window. The nine outliers are prompts for review. This capture demonstrates application identification and does not measure intrusion detection accuracy.
+
+## Synthetic example
+
 ![Synthetic capture showing two packets identified as YouTube, two DNS packets and one tentative match](docs/images/report.png)
 
 The example illustrates why the source of a label matters. The engine reconstructed a TLS hostname across two TCP segments. A separate UDP flow reached an address returned by a recent DNS lookup. Only the first flow has direct hostname evidence. A DNS estimate never triggers an application export rule.
