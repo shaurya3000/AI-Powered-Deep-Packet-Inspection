@@ -29,3 +29,27 @@ class DashboardTests(TestCase):
         self.assertContains(r,'GitHub')
         self.assertContains(r,'Applications by packet count')
         self.assertEqual(Report.objects.get().data['selected_packets'],2)
+
+class WorkspaceTests(TestCase):
+    def test_preview_does_not_create_report(self):
+        page = self.client.get('/')
+        self.assertContains(page, 'Sample data')
+        self.assertContains(page, 'overview.pcap')
+        self.assertFalse(Report.objects.exists())
+
+    def test_overview_selects_latest_and_retains_full_flow_list(self):
+        old = Report.objects.create(filename='first.pcap', data={'flows': []})
+        Report.objects.create(filename='last.pcap', data={
+            'flows': [{'key': f'flow-{i}'} for i in range(101)]
+        })
+        page = self.client.get('/')
+        self.assertNotContains(page, 'Sample data')
+        self.assertContains(page, 'flow-100')
+        self.assertEqual(page.context['report'].filename, 'last.pcap')
+        self.assertEqual(self.client.get(f'/reports/{old.pk}/').context['report'], old)
+
+    def test_script_data_escapes_capture_text(self):
+        Report.objects.create(filename='test.pcap', data={'flows': [
+            {'key': '</script><script>alert(1)</script>'}
+        ]})
+        self.assertNotContains(self.client.get('/'), '<script>alert(1)</script>')

@@ -16,10 +16,10 @@ def report(path=SAMPLE,*args):
     if result.returncode: raise AssertionError(result.stderr)
     return json.loads(result.stdout)
 
+def setUpModule():
+    subprocess.run([sys.executable,str(ROOT/'scripts/build_engine.py')],check=True)
+
 class EngineTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        subprocess.run([sys.executable,str(ROOT/'scripts/build_engine.py')],check=True)
     def test_sample_counts(self):
         r=report();self.assertEqual((r['total_packets'],r['parsed_packets'],r['flow_count']),(86,85,26)); self.assertEqual(r['protocols'],{'TCP':37,'UDP':48})
     def test_dns_tls_and_bidirectional(self):

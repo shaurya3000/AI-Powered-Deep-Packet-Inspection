@@ -1,19 +1,16 @@
-{% load static %}<!doctype html><html lang="en"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Model evaluation · Traffic analysis</title>
-<link rel="stylesheet" href="{% static 'analyzer/style.css' %}"></head>
-<body><header><div class="shell"><div class="eyebrow">CICIDS2017 / HELD-OUT FLOWS</div>
-<h1>Model evaluation</h1><p>Both classifiers used the same {{ data.counts.train }} training flows and {{ data.counts.test }} test flows.</p>
-<a class="button secondary" href="{% url 'dashboard' %}">Back to monitoring</a></div></header>
-<main class="shell"><section class="panel"><h2>How to interpret these results</h2>
-<p>Scores range from 0 to 1. Macro F1 gives each class equal weight. Bot recall is the weakest result. Review labels manually before drawing conclusions.</p>
-<p>We capped class sizes and grouped identical feature vectors into the same split. Both sets may include related sessions from the same day. These scores apply only to the sampled CSVs. Live windows and Java flow boundaries can differ from the original data.</p></section>
+{% extends 'analyzer/base.html' %}
+{% block main %}
+<h1>Model evaluation</h1>
+<p>CICIDS2017 · {{ data.counts.train }} training flows · {{ data.counts.test }} held-out flows</p>
+<section class="panel"><h2>What can the model miss?</h2>
+<p>Bot traffic was the hardest to catch. On this test set, XGBoost missed 123 of 343 bot flows. A benign label alone can’t rule out a problem.</p>
+<p>These results come from a sample of CICIDS2017. Related sessions can appear in both training and testing, so performance on your network may differ.</p></section>
 {% for model in models %}
 <section class="panel"><div class="sectionhead"><h2>{{ model.name }}</h2><span class="tag">Accuracy {{ model.accuracy|floatformat:4 }}</span></div>
 <div class="tablewrap"><table><thead><tr><th>Class</th><th>Precision</th><th>Recall</th><th>F1</th><th>Test flows</th></tr></thead><tbody>
 {% for label,p,r,f,n in model.rows %}<tr><th>{{ label }}</th><td>{{ p|floatformat:4 }}</td><td>{{ r|floatformat:4 }}</td><td>{{ f|floatformat:4 }}</td><td>{{ n }}</td></tr>{% endfor %}
 </tbody></table></div><h3>Confusion matrix</h3><p>Rows show actual classes. Columns show predictions. Highlighted cells are correct predictions.</p>
 <div class="tablewrap"><table><thead><tr><th>Actual ↓</th>{% for label in data.labels %}<th>{{ label }}</th>{% endfor %}</tr></thead>
-<tbody>{% for label,row in model.matrix %}<tr><th>{{ label }}</th>{% for value in row %}<td {% if forloop.counter == forloop.parentloop.counter %}style="background:#16423e;color:#80eedc"{% endif %}>{{ value }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
+<tbody>{% for label,row in model.matrix %}<tr><th>{{ label }}</th>{% for value in row %}<td {% if forloop.counter == forloop.parentloop.counter %}class="correct"{% endif %}>{{ value }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
 </section>{% endfor %}
-<footer>Data from the Canadian Institute for Cybersecurity, University of New Brunswick · <a style="color:var(--accent)" href="{{ data.source }}">CSV mirror</a></footer></main></body></html>
+<footer>Data from the Canadian Institute for Cybersecurity, University of New Brunswick · <a style="color:var(--accent)" href="{{ data.source }}">CSV mirror</a></footer>{% endblock %}

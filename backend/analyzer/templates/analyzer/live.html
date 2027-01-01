@@ -1,14 +1,14 @@
 {% load static %}
 <section class="panel" id="monitor" data-url="{% url 'live' %}">
-<div class="sectionhead"><h2>Live monitor</h2><span class="tag" id="phase" role="status">Idle</span></div>
-<p>Choose your own IPv4 adapter or try the built-in synthetic replay. Nothing starts automatically.</p>
+<div class="sectionhead"><h2>What do you want to watch?</h2><span class="tag" id="phase" role="status">Idle</span></div>
+<p>Replay uses sample packets and leaves your network alone. To see your own traffic, choose an adapter you have permission to monitor.</p>
 <div class="actions" style="align-items:end">
 <label style="flex:1;min-width:0">Traffic source<select id="source" style="min-width:0"><option value="replay">Synthetic replay · no adapter</option></select></label>
 <label>Buffer size<select id="capacity"><option value="4">4 MiB</option><option selected value="8">8 MiB</option><option value="16">16 MiB</option><option value="24">24 MiB</option></select></label>
 <button class="secondary" id="refresh">Refresh adapters</button></div>
 <p class="hint" id="deviceNote"></p>
 <label class="toggle" id="permission"><input type="checkbox" id="consent"> I have permission to capture traffic on this adapter.</label>
-<p class="hint">Raw packets may include private data. The buffer retains the latest 12,000 frames or the selected size, whichever fills first. Starting over replaces it. Export within five minutes of stopping.</p>
+<p class="hint">Save your capture within five minutes of stopping. Starting again clears the previous recording.</p>
 <div class="actions">
 <button id="start">Start replay</button><button class="secondary" id="pause" disabled>Pause</button>
 <button class="secondary" id="stop" disabled>Stop</button><button class="secondary" id="export" disabled>Save PCAP</button>
@@ -16,18 +16,40 @@
 <p id="liveError" class="error" role="alert" hidden></p>
 <div id="readings" hidden>
 <div class="metrics" style="margin-top:18px">
+<article><span>Total packets captured</span><strong id="session-total">0</strong></article>
+<article><span>Flows · last 15 seconds</span><strong id="flows">—</strong></article>
 <article><span>↓ Received · Mbps</span><strong id="down">0</strong></article>
 <article><span>↑ Sent · Mbps</span><strong id="up">0</strong></article>
 <article><span>Packets / second</span><strong id="pps">0</strong></article>
-<article><span>Flows · last window</span><strong id="flows">—</strong></article>
+<article><span>Session peak · Mbps</span><strong id="session-peak">0</strong></article>
 </div>
-<canvas id="trend" width="1000" height="128" style="width:100%;height:128px;background:var(--bg);border-radius:8px" aria-label="Recent received and sent traffic"></canvas>
-<div class="sectionhead"><small><span style="color:#5ce0ce">● Received</span> &nbsp; <span style="color:#85afff">● Sent</span> · last 60 samples</small><small id="counts"></small></div>
-<p class="hint">Rates count captured IPv4 frame bytes. Analysis uses up to 15 seconds of buffered traffic. Pause discards incoming frames. Capture stops after 15 minutes or 30 seconds without dashboard updates.</p>
-<div class="split"><div><h2>Applications</h2><div id="services"></div>
-<details open><summary style="color:var(--accent);cursor:pointer">Identification evidence</summary>
+<div class="sectionhead"><h2>Bandwidth</h2><small id="rate"></small></div><div style="position:relative">
+<canvas id="trend" tabindex="0" style="display:block;width:100%;height:240px;background:var(--bg);border-radius:8px" aria-label="Bandwidth in Mbps over elapsed seconds. Hover or tap to inspect a sample."></canvas>
+<output id="bandwidth-tip" hidden style="max-width:100%;font-variant-numeric:tabular-nums"></output>
+</div>
+<div class="sectionhead"><small><span style="color:var(--rust)">● Received</span> &nbsp; <span style="color:var(--accent)">● Sent</span> · up to 60 samples · Hover or tap for values</small><small id="counts"></small></div>
+<p class="hint">The chart shows IPv4 traffic. Flow counts cover the last 15 seconds. Pausing skips incoming packets. Recording stops after 15 minutes or 30 seconds without dashboard updates.</p>
+<h2>All captured packets</h2>
+<p class="hint">Each list covers the whole session. Keep an eye on “Awaiting analysis” while the engine finishes.</p>
+<div class="split"><div><h3>Applications</h3><div id="services"></div></div>
+<div><h3>Protocols</h3><div id="protocols"></div></div></div>
+<p class="hint" id="account-note"></p>
+<h2>Last 15 seconds of capture</h2>
+<div class="split"><div>
+<details><summary style="color:var(--accent);cursor:pointer">Identification evidence</summary>
 <div id="evidence"></div><small>Earlier hostname means this flow previously showed a service name. DNS estimates are tentative. Shared addresses can belong to multiple services. Port hints alone cannot identify a website.</small></details></div>
-<div><h2>Protocols</h2><p id="protocols"></p><h2>XGBoost estimates</h2><p id="predictions"></p><small>Experimental class estimates for recent TCP/UDP flows. Verify independently.</small><h2>Flow outliers</h2><p id="ml"></p></div></div>
+<div><h3>XGBoost estimates</h3><p id="predictions"></p><small>Experimental class estimates for recent TCP/UDP flows. Verify independently.</small><h3>Flow outliers</h3><p id="ml"></p></div></div>
 </div></section>
-<style>#monitor button:disabled{opacity:.42;cursor:default}#monitor .metrics strong{font-size:clamp(20px,4vw,30px)}#monitor label{min-width:0}#monitor [hidden]{display:none}</style>
-<script defer src="{% static 'analyzer/live.js' %}"></script>
+<style>
+#monitor .metrics{grid-template-columns:repeat(3,minmax(0,1fr))}
+#monitor .metrics strong{overflow-wrap:anywhere}
+#monitor .metrics article:first-child{border-color:var(--accent)}
+#monitor .metrics article:first-child strong{color:var(--accent)}
+#monitor .split>div{min-width:0}
+#monitor .breakdown{display:grid;grid-template-columns:minmax(0,1fr) auto 64px;gap:3px 10px;padding:10px 0;font-variant-numeric:tabular-nums}
+#monitor .breakdown span{overflow-wrap:anywhere}
+#monitor .breakdown small{text-align:right}
+#monitor .breakdown progress{grid-column:1/-1;width:100%;height:7px;accent-color:var(--accent)}
+@media(max-width:760px){#monitor .metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#monitor button:disabled{opacity:.42;cursor:default}#monitor .metrics strong{font-size:clamp(20px,4vw,30px)}#monitor label{min-width:0}#monitor [hidden]{display:none}</style>
+<script defer src="{% static 'analyzer/live.js' %}?v=077"></script>

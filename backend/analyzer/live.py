@@ -7,7 +7,7 @@ import struct
 import sys
 import threading
 import time
-from collections import deque
+from collections import Counter, deque
 from contextlib import closing
 
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -88,8 +88,13 @@ class Session:
         self.state = 'running'
         self.started = self.seen = time.monotonic()
         self.ended = None
+        self.paused_at = None
         self.frames = deque()
         self.size = self.total = self.evicted = 0
+        self.accounted = 0
+        self.apps = Counter()
+        self.protocols = Counter()
+        self.peak = 0
         self.rates = deque()
         self.summary = {}
         self.identity = Identity()
@@ -143,37 +148,87 @@ class Session:
 
     def snapshot(self, window=False):
         with self.lock:
-            cutoff = (self.ended or time.monotonic())-WINDOW
+            cutoff = (self.paused_at or self.ended or time.monotonic())-WINDOW
             return HEADER+b''.join(data for ts,data in self.frames if not window or ts>=cutoff)
 
     def status(self):
         with self.lock:
             self.seen=time.monotonic()
             self.trim(self.seen)
-            return dict(state=self.state,source=self.source,buffer_mib=self.buffer_mib,total=self.total,retained=len(self.frames),
+            up=sum(r[1] for r in self.rates)*8/1e6
+            down=sum(r[2] for r in self.rates)*8/1e6
+            self.peak=max(self.peak,up,down)
+            pending=self.total-self.accounted
+            apps, protocols = self.apps.copy(), self.protocols.copy()
+            if pending:
+                apps['Awaiting analysis']=protocols['Awaiting analysis']=pending
+            return dict(session_apps=dict(apps),session_protocols=dict(protocols),
+                        pending=pending,peak=self.peak,state=self.state,source=self.source,buffer_mib=self.buffer_mib,total=self.total,retained=len(self.frames),
                         evicted=self.evicted,pps=len(self.rates),error=self.error,warning=self.warning,
-                        up=sum(r[1] for r in self.rates)*8/1e6,down=sum(r[2] for r in self.rates)*8/1e6,
+                        up=up,down=down,
                         summary=self.summary)
+
+    def inspect_window(self):
+        # The retained window is a contiguous suffix of the capture. Freeze its
+        # end and the accounting cursor together, then release the capture lock.
+        with self.lock:
+            end = self.total
+            cursor = self.accounted
+            cutoff = (self.paused_at or self.ended or time.monotonic()) - WINDOW
+            records = [raw for ts, raw in self.frames if ts >= cutoff]
+        first = end - len(records)
+        offset = max(0, cursor - first)
+        fresh = len(records) - offset
+        apps, protocols = Counter(), Counter()
+        summary = {}
+        if records:
+            upload = SimpleUploadedFile('window.pcap', HEADER + b''.join(records))
+            data, _ = analyze(upload, identity=self.identity, live_offset=offset)
+            for flow in data['flows']:
+                n = flow['fresh_packets']
+                if not n:
+                    continue
+                label = flow['identity']['label']
+                if label in ('TCP','UDP'):
+                    label = 'Unidentified'
+                apps[label] += n
+                protocols[flow['protocol']] += n
+            skipped = fresh - sum(protocols.values())
+            if skipped < 0:
+                raise ValueError('Invalid packet count')
+            if skipped:
+                apps['Unparsed'] = protocols['Unparsed'] = skipped
+            summary = {k:data[k] for k in ('flow_count','applications','protocols',
+                       'anomaly_count','ml_status','parsed_packets','ids','evidence')}
+        if first > cursor:
+            apps['Missed before analysis'] = protocols['Missed before analysis'] = first-cursor
+        with self.lock:
+            if self.discard.is_set() or self.accounted != cursor:
+                return
+            self.apps.update(apps)
+            self.protocols.update(protocols)
+            self.accounted = end
+            self.summary, self.warning = summary, ''
 
     def inspect(self):
         previous = -1
         while True:
-            count = self.total
-            stopped = self.halt.is_set()
-            if count != previous or stopped or self.state=='running':
+            with self.lock:
+                count, stopped = self.total, self.halt.is_set()
+                active = self.state == 'running'
+            if count != previous or stopped or active:
                 try:
-                    buf = self.snapshot(True)
-                    if len(buf)>24:
-                        data,_ = analyze(SimpleUploadedFile('window.pcap',buf),identity=self.identity)
-                        summary = {k:data[k] for k in ('flow_count','applications','protocols',
-                                                      'anomaly_count','ml_status','parsed_packets','ids','evidence')}
-                    else:
-                        summary = {}
-                    with self.lock:
-                        self.summary, self.warning = summary, ''
+                    self.inspect_window()
                     previous = count
                 except Exception:
-                    self.warning = 'Window analysis failed. Check Java and Python dependencies.'
+                    with self.lock:
+                        self.warning = 'Window analysis failed. Check Java and Python dependencies.'
+                        if stopped:
+                            missing = self.total - self.accounted
+                            if missing:
+                                self.apps['Analysis failed'] += missing
+                                self.protocols['Analysis failed'] += missing
+                            self.accounted = self.total
             if stopped:
                 break
             self.halt.wait(2)
@@ -183,7 +238,7 @@ class Session:
             self.frames.clear()
             self.summary = {}
             self.identity = Identity()
-            self.error = 'Capture expired and cleared.'
+            self.error = 'Raw capture expired. Session totals are still available.'
 
     def capture(self, adapter):
         try:
@@ -268,6 +323,10 @@ def control(request):
         elif action in ('pause','resume'):
             with s.lock:
                 if s.state!='stopped':
+                    if action=='pause' and s.state!='paused':
+                        s.paused_at=time.monotonic()
+                    elif action=='resume':
+                        s.paused_at=None
                     s.state='paused' if action=='pause' else 'running'
                     s.rates.clear()
         return JsonResponse(s.status())

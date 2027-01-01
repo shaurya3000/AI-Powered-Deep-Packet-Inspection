@@ -43,7 +43,7 @@ def score_flows(report):
     return report
 
 
-def analyze(upload, ip='', domain='', protocol='', export=False, options=None, identity=None):
+def analyze(upload, ip='', domain='', protocol='', export=False, options=None, identity=None, live_offset=None):
     ip, domain, protocol = validate_filters(ip, domain, protocol)
     if not JAR.is_file():
         raise RuntimeError('Java engine missing. Run python scripts/build_engine.py from the repository root.')
@@ -57,6 +57,8 @@ def analyze(upload, ip='', domain='', protocol='', export=False, options=None, i
                     raise ValueError('Capture exceeds 32 MiB.')
                 f.write(chunk)
         cmd = ['java', '-Dfile.encoding=UTF-8', '-Xmx512m', '-jar', str(JAR), str(path)]
+        if live_offset is not None:
+            cmd.extend(["--live-offset", str(live_offset)])
         for key,value in [('--ip',ip),('--domain',domain),('--protocol',protocol)]:
             if value: cmd.extend([key,value])
         options = options or {}

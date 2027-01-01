@@ -1,5 +1,6 @@
 import json
 import logging
+from pathlib import Path
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_GET, require_POST, require_http_methods
@@ -18,9 +19,14 @@ def process(request, export=False):
 
 
 def context(report=None, error=None, form=None):
-    data=report.data if report else None
-    return {'report':report,'data':data,'flows':sorted(data['flows'],key=lambda f:f['bytes'],reverse=True)[:100] if data else [],
-            'history':Report.objects.defer('data').order_by('-created_at')[:10], 'error':error,'form':form or {}}
+    history = Report.objects.defer('data').order_by('-created_at')[:10]
+    if report is None:
+        report = Report.objects.order_by('-created_at').first()
+    data = report.data if report else json.loads(
+        Path(__file__).with_name('example.json').read_text(encoding='utf8')
+    )
+    return {'report': report, 'data': data, 'history': history,
+            'error': error, 'form': form or {}}
 
 
 @require_http_methods(['GET','POST'])

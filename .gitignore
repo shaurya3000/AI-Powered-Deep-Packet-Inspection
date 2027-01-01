@@ -26,3 +26,4 @@ backend/staticfiles/
 .idea/
 .DS_Store
 Thumbs.db
+!captures/overview.pcap

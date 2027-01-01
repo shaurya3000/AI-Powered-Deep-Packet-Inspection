@@ -76,3 +76,95 @@ class LiveTests(SimpleTestCase):
         with patch.object(live.Session,'inspect'):
             r=self.post('start',source='replay',buffer_mib='16')
             self.assertEqual(r.json()['buffer_mib'],16)
+
+class AccountingTests(SimpleTestCase):
+    def setUp(self):
+        self.s = live.Session('fake', TOKEN)
+
+    def add(self, count, frame=FRAME):
+        for i in range(count):
+            self.s.add(frame, 100+i/10000, {'192.0.2.1'})
+
+    def check_counts(self, total):
+        status = self.s.status()
+        self.assertEqual(status['total'], total)
+        for name in ('session_apps', 'session_protocols'):
+            self.assertEqual(sum(status[name].values()), total)
+        return status
+
+    def test_overlap_4820_stop_and_pause(self):
+        self.add(3000)
+        self.s.inspect_window()
+        self.add(1820)
+        self.assertEqual(self.check_counts(4820)['pending'], 1820)
+        self.s.state='paused'
+        self.add(20)
+        self.s.inspect_window()
+        self.s.end()
+        self.s.inspect_window()
+        final = self.check_counts(4820)
+        self.assertEqual(final['session_apps'], {'GitHub':4820})
+        self.assertEqual(final['session_protocols'], {'TCP':4820})
+
+    def test_eviction_and_unparsed(self):
+        with patch.object(live,'MAX_FRAMES',3):
+            self.add(4)
+            self.s.inspect_window()
+            self.add(1,FRAME[:34])
+            self.s.inspect_window()
+        result=self.check_counts(5)
+        self.assertEqual(result['session_apps'],{'GitHub':3,'Unparsed':1,'Missed before analysis':1})
+        with patch.object(live,'WINDOW',0):
+            self.s.inspect_window()
+        self.assertEqual(self.check_counts(5)['session_apps'],result['session_apps'])
+
+    def test_add_during_analysis(self):
+        self.add(2)
+        def delayed(*args,**kwargs):
+            self.add(3)
+            return original(*args,**kwargs)
+        original=live.analyze
+        with patch.object(live,'analyze',side_effect=delayed):
+            self.s.inspect_window()
+        self.assertEqual(self.check_counts(5)['pending'],3)
+        self.s.inspect_window()
+        self.assertEqual(self.check_counts(5)['session_protocols'],{'TCP':5})
+
+    def test_stop_on_failure(self):
+        self.add(3)
+        self.s.end()
+        with patch.object(live,'analyze',side_effect=RuntimeError),patch.object(self.s.discard,'wait'):
+            self.s.inspect()
+        self.assertEqual(self.check_counts(3)['session_apps'],{'Analysis failed':3})
+
+    def test_mixed_session(self):
+        with patch.object(sys, "path", [str(ROOT/"scripts"), *sys.path]):
+            from generate_sample import packet, tls, dns
+        src='192.0.2.1'
+        dest='203.0.113.88'
+        lookup=packet(src,dest,40000,53,dns('sample.test'),17)
+        web=packet(src,dest,50123,443,tls('web.whatsapp.com'))
+        for _ in range(2):
+            self.add(1500)
+            self.add(750,lookup)
+            self.s.inspect_window()
+        self.add(319,web)
+        self.add(1,FRAME[:34])
+        self.s.end()
+        self.s.inspect_window()
+        result=self.check_counts(4820)
+        self.assertEqual(result['session_protocols'],{'TCP':3319,'UDP':1500,'Unparsed':1})
+        self.assertEqual(result['session_apps'],{'GitHub':3000,'DNS (port)':1500,'WhatsApp':319,'Unparsed':1})
+
+    def test_stop_after_long_pause(self):
+        self.add(4)
+        with patch.object(live,'current',self.s):
+            def issue(action):
+                response=self.client.post('/api/live/',dict(token=TOKEN,action=action))
+                self.assertEqual(response.status_code,200)
+            issue('pause')
+            with patch.object(live.time,'monotonic',return_value=time.monotonic()+30):
+                issue('stop')
+                self.s.inspect_window()
+                self.assertEqual(self.s.snapshot(True),self.s.snapshot())
+                self.assertEqual(self.check_counts(4)['session_apps'],{'GitHub':4})

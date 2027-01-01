@@ -1,0 +1,15 @@
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+<form method="post" action="{% url 'dashboard' %}" enctype="multipart/form-data">{% csrf_token %}
+<label class="file">Select a classic Ethernet PCAP · up to 32 MiB<input type="file" name="capture" accept=".pcap" required></label>
+<details {% if error %}open{% endif %}><summary>Filters and engine settings (optional)</summary><div class="fields"><label>IP filter<input name="ip" placeholder="192.0.2.10" value="{{ form.ip }}"></label>
+<label>Domain filter<input name="domain" placeholder="example.test" value="{{ form.domain }}"></label>
+<label>Protocol<select name="protocol"><option value="">Any</option><option {% if form.protocol == "TCP" %}selected{% endif %}>TCP</option><option {% if form.protocol == "UDP" %}selected{% endif %}>UDP</option><option {% if form.protocol == "ICMP" %}selected{% endif %}>ICMP</option></select></label>
+<label>Keep application<input name="app" value="{{ form.app }}" placeholder="YouTube"></label>
+<label>Dispatchers<input type="number" name="lbs" min="1" max="16" value="{{ form.lbs|default:'2' }}"></label>
+<label>Flow workers<input type="number" name="fps" min="1" max="32" value="{{ form.fps|default:'4' }}"></label>
+<label>Exclude applications<input name="block_app" value="{{ form.block_app }}" placeholder="Facebook, TikTok"></label>
+<label>Exclude IP addresses<input name="block_ip" value="{{ form.block_ip }}" placeholder="192.0.2.99"></label>
+<label>Exclude domain fragments<input name="block_domain" value="{{ form.block_domain }}" placeholder="example.test, video"></label>
+</div></details><p class="hint">Separate exclusions with commas. Exclusions take priority and remove both directions of a flow. A domain fragment matches anywhere in the name.</p>
+<p class="hint">Analyze to see all flows. Export to save just the matches. Only open traffic you have permission to inspect.</p>
+<div class="actions"><button name="action" value="analyze">Analyze file</button><button class="secondary" name="action" value="export">Export filtered PCAP</button></div></form>

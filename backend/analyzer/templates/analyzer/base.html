@@ -1,0 +1,48 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Packet Analyzer · {% if models %}Model evaluation{% elif report %}{{ report.filename }}{% else %}Network overview{% endif %}</title>
+<script>document.documentElement.dataset.theme=localStorage.getItem('ps-theme')||'light'</script>
+<link rel="stylesheet" href="{% static 'analyzer/style.css' %}">
+<script defer src="{% static 'analyzer/dashboard.js' %}?v=077"></script>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
+<defs>
+<path id="tiles" d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/>
+<path id="pulse" d="M2 12h5l3-9 4 18 3-9h5"/>
+<path id="flow-icon" d="M3 6h18M3 12h18M3 18h18M8 3v6m8 0v6m-6 0v6"/>
+<path id="shield" d="M12 2 3.8 5v6c0 5 3.5 9 8.2 11 4.7-2 8.2-6 8.2-11V5zM12 8v5m0 3v.1"/>
+<path id="files" d="M5 2h9l5 5v15H5zM14 2v6h5M9 12h6m-6 4h4"/>
+<path id="chart" d="M3 3v18h18M8 16v-5m5 5V5m5 11V9"/>
+<path id="upload" d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5"/>
+<path id="menu" d="M2 4h20v16H2zM9 4v16"/>
+<path id="sun" d="M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.5 1.5m13 13L20 20M4 20l1.5-1.5m13-13L20 4"/>
+<path id="search" d="M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0m-2 5 6 6"/>
+<path id="layers" d="M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/>
+<path id="nodes" d="M4 3h6v6H4zM14 15h6v6h-6zM7 9v9h7M10 6h7v9"/>
+<path id="disk" d="M3 6a9 3.5 0 1 0 18 0 9 3.5 0 1 0-18 0v12a9 3.5 0 0 0 18 0V6M3 12a9 3.5 0 0 0 18 0"/>
+<path id="arrow" d="M4 12h16m-6-6 6 6-6 6"/>
+<path id="close" d="M5 5l14 14M19 5 5 19"/>
+</defs></svg>
+{% url 'dashboard' as home %}
+<header class="mast"><div class="toolbar">
+<a class="brand" href="{{ home }}" title="Packet Analyzer">
+<svg viewBox="0 0 38 38" class="logo" aria-hidden="true"><circle cx="19" cy="19" r="16.5" stroke="#e4edaf" stroke-width="2.5"/><path d="M3 20h7l3-6 4 13 5-19 4 12h9" stroke="#e4edaf" stroke-width="2.5"/></svg><span>Packet Analyzer</span></a>
+<nav id="tabs" aria-label="Main">
+
+<a href="{% if models %}{{ home }}{% endif %}#overview" data-tab="overview" title="Overview"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#tiles"/></svg><span>Overview</span></a>
+<a href="{% if models %}{{ home }}{% endif %}#live" data-tab="live" title="Live capture"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#pulse"/></svg><span>Live capture</span><i id="active-dot" hidden></i></a>
+<a href="{% if models %}{{ home }}{% endif %}#explore" data-tab="explore" title="Flows"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#flow-icon"/></svg><span>Flows</span></a>
+<a href="{% if models %}{{ home }}{% endif %}#threats" data-tab="threats" title="Threat review"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#shield"/></svg><span>Flagged flows</span></a>
+
+<a href="{% if models %}{{ home }}{% endif %}#reports" data-tab="reports" title="Reports"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#files"/></svg><span>Reports</span></a>
+<a href="{% url 'models' %}" {% if models %}aria-current="page"{% endif %} title="Model evaluation"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#chart"/></svg><span>Models</span></a>
+</nav>
+<button class="icon" id="theme" title="Switch theme" aria-label="Switch theme"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#sun"/></svg></button>
+<button id="collapse" aria-label="Menu" aria-controls="tabs" aria-expanded="false" class="icon"><svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+</div></header>
+<main>{% block main %}{% endblock %}</main>
+</body></html>

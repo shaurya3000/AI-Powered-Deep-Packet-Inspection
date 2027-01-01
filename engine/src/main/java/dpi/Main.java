@@ -20,6 +20,7 @@ public class Main {
     }
     record Capture(byte[] header, List<Frame> frames) {}
     static class Flow {
+        int freshPackets;
         final String key, protocol, source, dest;
         final int sport, dport;
         String application;
@@ -180,7 +181,7 @@ public class Main {
         Path input=Path.of(args[0]), output=null; int threads=Math.min(4,Runtime.getRuntime().availableProcessors());
         String ip="",domain="",proto="";
         Rules rules=new Rules();
-        int lbs=1, firstOption=1;
+        int lbs=1, firstOption=1, liveOffset=-1;
         if(args.length>1 && !args[1].startsWith("--")) {
             output=Path.of(args[1]);
             firstOption=2;
@@ -188,6 +189,7 @@ public class Main {
         for(int i=firstOption;i<args.length;i+=2) {
             if(i+1>=args.length) throw new IllegalArgumentException("Missing option value");
             String v=args[i+1]; switch(args[i]) {
+                case "--live-offset" -> liveOffset=Integer.parseInt(v);
                 case "--lbs" -> lbs=Integer.parseInt(v);
                 case "--app" -> rules.include=Rules.app(v);
                 case "--block-app" -> rules.apps.add(Rules.app(v));
@@ -211,6 +213,14 @@ public class Main {
         long start=System.nanoTime(); Capture cap=read(input); int count=cap.frames().size(); Packet[] packets=new Packet[count];
         int[] dispatch=new int[lbs], loads=new int[threads];
         Map<String,Flow> flows=Pipeline.inspect(cap,packets,lbs,threads,dispatch,loads);
+        // Earlier frames provide context for identification, but were already counted.
+        if (liveOffset >= 0) {
+            if (liveOffset > count) throw new IllegalArgumentException("Invalid live offset");
+            for (int i=liveOffset; i<count; i++) {
+                Packet packet=packets[i];
+                if (packet!=null) flows.get(packet.key()).freshPackets++;
+            }
+        }
         Identification.enrich(cap,packets,flows);
         long parsed=0, bytes=0, selected=0, blocked=0;
         Map<String,Long> protocols=new TreeMap<>(), applications=new TreeMap<>();
@@ -253,7 +263,8 @@ public class Main {
             json.append("{\"key\":").append(quote(f.key)).append(",\"source\":").append(quote(f.source)).append(",\"destination\":").append(quote(f.dest)).append(",\"source_port\":").append(f.sport).append(",\"destination_port\":").append(f.dport).append(",\"protocol\":").append(quote(f.protocol)).append(",\"application\":").append(quote(f.application)).append(",\"first_seen\":").append(f.first)
                 .append(",\"last_seen\":").append(f.last)
                 .append(",\"syn\":").append(f.syn).append(",\"closed\":").append(f.closed)
-                .append(",\"reassembled\":").append(f.reassembled).append(",\"services\":").append(jsonDomains(f.services)).append(",\"blocked\":").append(f.blocked).append(",\"domains\":").append(jsonDomains(f.domains)).append(",\"packets\":").append(f.packets).append(",\"bytes\":").append(f.bytes).append(",\"wire_bytes\":").append(f.wireBytes).append(",\"directional\":").append(Arrays.toString(f.directional)).append(",\"max_gap_us\":").append(f.maxGapUs).append(",\"duration_seconds\":").append(f.last-f.first).append(",\"selected\":").append(chosen.contains(f.key)).append('}');
+                .append(",\"reassembled\":").append(f.reassembled)
+                .append(liveOffset<0 ? "" : ",\"fresh_packets\":"+f.freshPackets).append(",\"services\":").append(jsonDomains(f.services)).append(",\"blocked\":").append(f.blocked).append(",\"domains\":").append(jsonDomains(f.domains)).append(",\"packets\":").append(f.packets).append(",\"bytes\":").append(f.bytes).append(",\"wire_bytes\":").append(f.wireBytes).append(",\"directional\":").append(Arrays.toString(f.directional)).append(",\"max_gap_us\":").append(f.maxGapUs).append(",\"duration_seconds\":").append(f.last-f.first).append(",\"selected\":").append(chosen.contains(f.key)).append('}');
         }
         System.out.writeBytes(json.append("]}\n").toString().getBytes(StandardCharsets.UTF_8));
         System.out.flush();
