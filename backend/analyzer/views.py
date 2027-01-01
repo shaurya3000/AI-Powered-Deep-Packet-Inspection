@@ -19,9 +19,9 @@ def process(request, export=False):
 
 
 def context(report=None, error=None, form=None):
-    history = Report.objects.defer('data').order_by('-created_at')[:10]
+    history = Report.objects.defer('data').order_by('-created_at', '-pk')[:10]
     if report is None:
-        report = Report.objects.order_by('-created_at').first()
+        report = Report.objects.order_by('-created_at', '-pk').first()
     data = report.data if report else json.loads(
         Path(__file__).with_name('example.json').read_text(encoding='utf8')
     )

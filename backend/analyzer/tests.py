@@ -39,10 +39,12 @@ class WorkspaceTests(TestCase):
 
     def test_overview_selects_latest_and_retains_full_flow_list(self):
         old = Report.objects.create(filename='first.pcap', data={'flows': []})
-        Report.objects.create(filename='last.pcap', data={
+        latest = Report.objects.create(filename='last.pcap', data={
             'flows': [{'key': f'flow-{i}'} for i in range(101)]
         })
+        Report.objects.filter(pk=latest.pk).update(created_at=old.created_at)
         page = self.client.get('/')
+        self.assertEqual(page.context['history'][0].pk, latest.pk)
         self.assertNotContains(page, 'Sample data')
         self.assertContains(page, 'flow-100')
         self.assertEqual(page.context['report'].filename, 'last.pcap')
