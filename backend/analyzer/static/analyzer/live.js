@@ -154,6 +154,16 @@
     if(state!=='stopped'&&[...el('source').options].some(o=>o.value===d.source))el('source').value=d.source;
     const s=d.summary||{};
     if(state!=='stopped')el('capacity').value=String(d.buffer_mib);
+    const vpn=el('vpn-live'), info=s.vpn;
+    vpn.replaceChildren();
+    vpn.textContent=!info?'Waiting for analysis':info.flows?
+      format(info.flows)+' matching flows · '+format(info.packets)+' packets':'No supported tunnel headers found';
+    for(const hit of info?.examples||[]){
+      const line=document.createElement('p');
+      line.textContent=hit.protocol+' · '+(hit.server_hint?'Likely server '+hit.server_hint:hit.connection)+' · '+hit.reason;
+      vpn.append(line);
+    }
+    if(info?.estimated)vpn.append(document.createTextNode('Experimental VPN scores ≥ 0.8 · '+info.estimated));
     el('evidence').replaceChildren();
     for(const e of s.evidence||[]){
       const line=document.createElement('p');
@@ -173,7 +183,7 @@
     if(state==='running')sample(d);
     else if(!history.length)sample(d);
     else interrupted=true;
-    el('predictions').textContent=Object.entries(s.ids?.counts||{}).map(([name,n])=>name+' '+n).join(' · ')||'Waiting for TCP/UDP flows';
+    el('predictions').textContent=Object.entries(s.ids?.counts||{}).map(([name,n])=>name+' '+n).join(' · ')||(s.vpn?.flows?'No eligible flows · tunnel matches excluded':'Waiting for TCP/UDP flows');
     if(s.ids?.triage) el('predictions').textContent+=' | Triage: '+Object.entries(s.ids.triage).map(([name,n])=>name+' '+n).join(' · ');
     el('ml').textContent=(s.anomaly_count==null?'':s.anomaly_count+' flagged. ')+(s.ml_status||'Waiting for a window');
   }

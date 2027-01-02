@@ -20,6 +20,19 @@
 <div><dt>Flows</dt><dd>{{ data.flow_count }}</dd></div>
 <div><dt>Unusual flows</dt><dd>{{ data.anomaly_count|default_if_none:'—' }}</dd>{% if data.anomaly_count %}<a href="#threats" id="outliers">View <svg viewBox="0 0 24 24"><use href="#arrow"/></svg></a>{% elif data.anomaly_count == None %}<small>Needs 20 flows</small>{% endif %}</div>
 </dl>
+{% if data.vpn %}
+<section class="panel" id="vpn-summary">
+<div class="sectionhead"><h2>VPN indicators</h2><small>Outer traffic only</small></div>
+{% if data.vpn.flows %}
+<p><strong>{{ data.vpn.flows }} matching flow{{ data.vpn.flows|pluralize }} · {{ data.vpn.packets }} packets</strong> · Inner applications unknown</p>
+{% for item in data.vpn.examples %}
+<p style="overflow-wrap:anywhere"><strong>{{ item.protocol }}</strong> · {{ item.packets }} packet{{ item.packets|pluralize }} · {% if item.server_hint %}Likely server {{ item.server_hint }}{% else %}{{ item.connection }}{% endif %}<br><small>{{ item.reason }}</small></p>
+{% endfor %}
+<button class="secondary" id="show-vpn">Show matching flows</button>
+{% else %}<p>No supported tunnel headers found. A VPN may still be active.</p>{% endif %}
+<p class="hint">Protocol matches do not confirm a VPN or an attack. {{ data.vpn.model }}{% if data.vpn.estimated %} · {{ data.vpn.estimated }} high VPN model score{{ data.vpn.estimated|pluralize }}{% endif %}</p>
+</section>
+{% endif %}
 <div class="graphs">
 <section class="panel">
 <div class="sectionhead"><h2>When flows started</h2><select aria-label="Activity metric" id="metric"><option value="flows">New flows</option><option value="bytes">Bytes by start time</option></select></div>
@@ -46,7 +59,7 @@
 <div class="sectionhead"><h2 id="table-title">Network flows</h2><a href="#explore" id="all">See all flows <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#arrow"/></svg></a></div>
 <div class="actions filters"><button id="app-filter" hidden></button><label class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#search"/></svg><input id="query" type="search" aria-label="Search flows" placeholder="Search IP, domain or app"></label>
 <select id="protocol" aria-label="Protocol"><option value="">All protocols</option>{% for k in data.protocols %}<option>{{ k }}</option>{% endfor %}</select>
-<select id="filter" aria-label="Flow filter"><option value="">All flows</option><option value="review">Needs review</option><option value="outlier">Unusual flows</option><option value="prediction">Possible threats</option><option value="matched">Matches export rules</option><option value="blocked">Excluded</option>{% for label in data.ids.counts %}<option value="class:{{ label }}">Class · {{ label }}</option>{% endfor %}</select>
+<select id="filter" aria-label="Flow filter"><option value="">All flows</option><option value="vpn">VPN indicators</option><option value="vpn-model">VPN model score ≥ 0.8</option><option value="review">Needs review</option><option value="outlier">Unusual flows</option><option value="prediction">Possible threats</option><option value="matched">Matches export rules</option><option value="blocked">Excluded</option>{% for label in data.ids.counts %}<option value="class:{{ label }}">Class · {{ label }}</option>{% endfor %}</select>
 </div>
 <div class="tablewrap"><table id="flowtable"><thead><tr>
 <th><button data-sort="source">Source</button></th><th><button data-sort="destination">Destination</button></th><th><button data-sort="protocol">Protocol</button></th><th><button data-sort="app">Application</button></th><th><button data-sort="packets">Packets</button></th><th><button data-sort="bytes">Bytes</button></th><th><button data-sort="label">Model label</button></th><th>Pattern</th><th></th>

@@ -99,7 +99,10 @@ class Identity:
             if f['syn'] or f['closed'] or host:
                 self.direct.pop(key,None)
             saved=self.direct.get(key)
-            if host:
+            if f.get('tunnel'):
+                self.direct.pop(key,None)
+                basis=f['tunnel']['reason']
+            elif host:
                 basis='DNS query' if f['application'].startswith('DNS') else f['application']
                 if f['reassembled']:
                     basis+=' · reassembled'

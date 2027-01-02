@@ -24,6 +24,7 @@ public class Main {
         final String key, protocol, source, dest;
         final int sport, dport;
         String application;
+        Tunnels.Evidence tunnel;
         Set<String> services = new TreeSet<>();
         boolean blocked, syn, closed, reassembled;
         Set<String> domains = new TreeSet<>();
@@ -157,7 +158,7 @@ public class Main {
             sp=u16(a,p);dp=u16(a,p+2);end=Math.min(end,p+u16(a,p+4));p+=8;proto="UDP";app="UDP";
             if(sp==53||dp==53) { app="DNS (port)";domain=dns(a,p,end); } else if(sp==443||dp==443) app="QUIC/HTTPS (port)";
         } else if(number==1) { proto="ICMP";app=proto; }
-        return new Packet(src,dst,sp,dp,proto,app,domain,f.time(),n,f.wireLength(),(number==6 || number==17) ? end-p : 0,p,seq,(flags&0x12)==2,(flags&5)!=0);
+        return new Packet(src,dst,sp,dp,proto,app,domain,f.time(),n,f.wireLength(),(number==6 || number==17 || number==50) ? end-p : 0,p,seq,(flags&0x12)==2,(flags&5)!=0);
     }
     static String quote(String s) {
         StringBuilder b=new StringBuilder("\""); for(char c:s.toCharArray()) {
@@ -226,6 +227,9 @@ public class Main {
         Map<String,Long> protocols=new TreeMap<>(), applications=new TreeMap<>();
         Set<String> chosen=new HashSet<>();
         for(Flow f:flows.values()) {
+            if(f.tunnel!=null && f.tunnel.strength>0 && f.domains.isEmpty())
+                f.application=f.tunnel.protocol;
+            else f.tunnel=null;
             parsed+=f.packets;
             bytes+=f.bytes;
             protocols.merge(f.protocol,f.packets,Long::sum);
@@ -260,7 +264,13 @@ public class Main {
         json.append("\"total_packets\":").append(count).append(",\"parsed_packets\":").append(parsed).append(",\"skipped_packets\":").append(count-parsed).append(",\"captured_bytes\":").append(bytes).append(",\"flow_count\":").append(flows.size()).append(",\"selected_packets\":").append(selected).append(",\"selected_flows\":").append(chosen.size()).append(",\"threads\":").append(threads).append(",\"elapsed_ms\":").append(ms).append(",\"protocols\":").append(jsonMap(protocols)).append(",\"flows\":[");
         boolean first=true; for(Flow f:flows.values()) {
             if(!first)json.append(',');first=false;
-            json.append("{\"key\":").append(quote(f.key)).append(",\"source\":").append(quote(f.source)).append(",\"destination\":").append(quote(f.dest)).append(",\"source_port\":").append(f.sport).append(",\"destination_port\":").append(f.dport).append(",\"protocol\":").append(quote(f.protocol)).append(",\"application\":").append(quote(f.application)).append(",\"first_seen\":").append(f.first)
+            json.append("{");
+            if(f.tunnel!=null) {
+                json.append("\"tunnel\":{\"protocol\":").append(quote(f.tunnel.protocol))
+                    .append(",\"reason\":").append(quote(f.tunnel.reason))
+                    .append(",\"server_hint\":").append(quote(f.tunnel.peer)).append("},");
+            }
+            json.append("\"key\":").append(quote(f.key)).append(",\"source\":").append(quote(f.source)).append(",\"destination\":").append(quote(f.dest)).append(",\"source_port\":").append(f.sport).append(",\"destination_port\":").append(f.dport).append(",\"protocol\":").append(quote(f.protocol)).append(",\"application\":").append(quote(f.application)).append(",\"first_seen\":").append(f.first)
                 .append(",\"last_seen\":").append(f.last)
                 .append(",\"syn\":").append(f.syn).append(",\"closed\":").append(f.closed)
                 .append(",\"reassembled\":").append(f.reassembled)

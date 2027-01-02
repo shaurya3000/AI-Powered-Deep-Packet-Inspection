@@ -67,7 +67,7 @@ def native(session, device, ips):
 
 def replay(session):
     records = []
-    for name in ('applications.pcap','sample.pcap'):
+    for name in ('applications.pcap','sample.pcap','vpn.pcap'):
         with (ROOT/'captures'/name).open('rb') as f:
             f.read(24)
             while header := f.read(16):
@@ -199,7 +199,7 @@ class Session:
             if skipped:
                 apps['Unparsed'] = protocols['Unparsed'] = skipped
             summary = {k:data[k] for k in ('flow_count','applications','protocols',
-                       'anomaly_count','ml_status','parsed_packets','ids','evidence')}
+                       'anomaly_count','ml_status','parsed_packets','ids','evidence','vpn')}
         if first > cursor:
             apps['Missed before analysis'] = protocols['Missed before analysis'] = first-cursor
         with self.lock:

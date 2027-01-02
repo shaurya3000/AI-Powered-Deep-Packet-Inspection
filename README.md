@@ -1,14 +1,24 @@
 # Packet Analyzer
 
-**Java 17 · Django · Scapy · XGBoost · SQLite** &nbsp; | &nbsp; Java edition · v0.7.7
+**Java 17 · Django · Scapy · XGBoost · SQLite**
 
 Inspect an Ethernet capture or watch a rolling window of local IPv4 traffic. The dashboard shows which services a flow may belong to, what evidence supports the label, and which traffic patterns deserve a closer look.
 
 ![Packet Analyzer overview with synthetic network flows](docs/images/overview.png)
 
-## What changed in v0.7.7
+## VPN indicators
 
-- **Live totals** now cover the whole capture session. The application and protocol tables each count every accepted packet once, even when analysis windows overlap.
+The engine checks the declared UDP length before matching tunnel headers. WireGuard and NAT-T sequence checks track each direction separately and restart when the session identifier changes. Invalid local model dimensions disable model estimates without suppressing header matches.
+
+Open **Live capture → Start replay** and watch **VPN indicators** under the last 15 seconds. For a repeatable example, open `captures/vpn.pcap` and choose **Show matching flows**. The synthetic example contains 15 packets. Five matching flows account for 14 packets. One ordinary UDP packet uses port 51820 and stays unclassified.
+
+The Java engine looks for WireGuard message headers and transport counters, selected OpenVPN resets over UDP or length-prefixed TCP, IKEv2 headers, IPv4 ESP and possible ESP over UDP 4500. The report lists up to five examples. Open an individual flow for the evidence and, when the handshake supports it, a likely server address. The full JSON includes all flows.
+
+These hints cannot establish that the tunnel succeeded, reveal the inner applications, or identify a specific provider. ESP can also occur outside VPN tunnels. Matching applies to the whole observed flow. Truncated captures, obfuscation, wrapped or split control messages and missing handshakes may prevent matches. XGBoost skips protocol matches because the outer flow combines unrelated activities. Outliers still describe the observed outer traffic. [Optional traffic classifier](docs/guide.md#optional-traffic-model) training requires independently labeled data.
+
+## Capture totals and controls
+
+- **Live totals** cover the whole capture session. The application and protocol tables each count every accepted packet once, even when analysis windows overlap.
 - **Pause and stop** preserve the latest analysis. Switching adapters after stopping keeps your selection. Pause, resume and stop requests made during a background refresh are queued.
 - **Saved reports** show unparsed frames alongside the packet breakdown. For example, `sample.pcap` contains 37 TCP packets, 48 UDP packets and one unparsed frame, for a total of 86.
 - **Bandwidth** shows Mbps on the vertical axis and elapsed seconds on the horizontal axis. Hover or tap a point to read both directions.
@@ -106,7 +116,7 @@ Offline input supports classic Ethernet PCAP up to 32 MiB and 100,000 frames. IP
 
 ## Development
 
-The 62 automated tests include 36 engine and integration tests and 26 Django tests. A synthetic 4,820-packet session checks both tables against known counts, including an unparsed frame. Replay tests run without a physical adapter. Windows hardware capture requires a separate check with Npcap.
+The 72 automated tests include 45 engine and integration tests and 27 Django tests. A synthetic 4,820-packet session checks both tables against known counts, including an unparsed frame. Replay tests run without a physical adapter. Windows hardware capture requires a separate check with Npcap.
 
 In a fresh Python environment, run the following from the project root.
 

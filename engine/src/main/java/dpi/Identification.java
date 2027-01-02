@@ -15,6 +15,7 @@ final class Identification {
             Packet p=packets[i];
             if(p==null) continue;
             Flow f=flows.get(p.key());
+            Tunnels.observe(f,p,cap.frames().get(i).data());
             if(p.syn()) f.syn=true;
             if(p.closed()) f.closed=true;
             if(p.protocol().equals("UDP") && p.payload()>0 && (p.sport()==443 || p.dport()==443)) {

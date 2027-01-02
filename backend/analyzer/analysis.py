@@ -88,5 +88,7 @@ def analyze(upload, ip='', domain='', protocol='', export=False, options=None, i
         report = score_flows(json.loads(result.stdout))
         from .identity import Identity
         (identity or Identity()).apply(report,path)
+        from .tunnels import summarize
+        summarize(report)
         predict(report)
         return report, output.read_bytes() if export else None

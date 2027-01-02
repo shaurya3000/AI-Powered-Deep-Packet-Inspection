@@ -31,7 +31,7 @@ const likely=flagged.filter(f=>f.prediction.triage?.startsWith('Review'));
 const short=predicted.filter(f=>f.prediction.triage==='Insufficient observation');
 const ordinary=predicted.length-flagged.length;
 const summary=()=>{
- if(!predicted.length)return 'No TCP or UDP flows were available to classify.';
+ if(!predicted.length)return 'No eligible TCP or UDP flows to classify. Tunnel matches are excluded.';
  if(short.length===predicted.length)return 'There wasn’t enough traffic to judge these flows reliably.';
  if(likely.length)return quantity(likely.length,'flow')+' met the threshold for review. Open a row to check the evidence.';
  if(!flagged.length)return 'The model labeled all '+quantity(ordinary,'flow')+' benign.';
@@ -171,7 +171,7 @@ function details(f){
  if(insight)facts.append(el('p',insight,'explain'));
 
  const basis=f.identity?.basis||f.application;
- const why=basis.includes('DNS estimate')?'A recent DNS reply linked this address to '+f.host+'. Other services can share the same address.':
+ const why=f.tunnel?'This flow matches a tunnel header. Applications inside are unknown. The intrusion classifier skips these flows.':basis.includes('DNS estimate')?'A recent DNS reply linked this address to '+f.host+'. Other services can share the same address.':
  basis.includes('DNS query')?'This device looked up '+f.host+'. A lookup alone does not mean the site opened.':
  f.host?'Packet Analyzer found '+f.host+' in the connection metadata ('+basis+'). It can’t tell which page you visited.':
  'There was no visible hostname. This label is based on the protocol or port.';
@@ -179,6 +179,8 @@ function details(f){
  if(f.anomaly)facts.append(comparison(f));
  const pair=(key,value)=>{const n=el('div','');n.append(el('small',key),el('strong',value));facts.append(n)};
  pair('Connection',f.key);pair('Application',f.app);pair('Evidence',f.identity?.basis||f.application);
+ if(f.tunnel)pair('Likely server',f.tunnel.server_hint||'Direction unknown');
+ if(f.traffic_estimate)pair('Experimental VPN score / category',f.traffic_estimate.vpn_score+' · '+f.traffic_estimate.category+' (uncalibrated)');
  pair('Hostname',f.host||'—');pair('Duration',f.duration_seconds.toFixed(4)+' s');
  pair('Packets / bytes',fmt(f.packets)+' / '+fmt(f.bytes));
  pair('Export rule',f.blocked?'Excluded':f.selected?'Matched':'Unmatched');
@@ -195,7 +197,12 @@ function details(f){
  }
  $('detail').showModal();$('detail').scrollTop=0;
 }
+$('show-vpn')?.addEventListener('click',()=>{
+ clearFilters();$('filter').value='vpn';refresh();
+ document.querySelector('.tablepanel').scrollIntoView({block:'start'});
+});
 const filters={
+ vpn:f=>!!f.tunnel,'vpn-model':f=>f.traffic_estimate?.vpn_score>=0.8,
  matched:f=>f.selected,blocked:f=>f.blocked,outlier:f=>f.anomaly,
  prediction:f=>f.prediction&&f.label!=='Benign',
  review:f=>f.anomaly||f.prediction?.triage?.startsWith('Review')

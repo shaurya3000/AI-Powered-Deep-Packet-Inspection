@@ -27,3 +27,6 @@ backend/staticfiles/
 .DS_Store
 Thumbs.db
 !captures/overview.pcap
+
+!captures/vpn.pcap
+models/tunnel-local.json

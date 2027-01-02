@@ -75,3 +75,23 @@ After installing the training requirements, run the following from the project r
     python scripts/validate_external.py independent.csv --calibration separate_calibration.csv
 
 Match the eight input columns, units and direction conventions in the script. Use Benign or Attack for Label. The script evaluates binary attack detection. Its optional isotonic calibration stays offline. The bundled dashboard uses uncalibrated scores and a heuristic review threshold of 0.90. No independent dataset is included.
+
+## Optional traffic model
+
+Header detection works immediately. No trained VPN classifier is bundled. The existing CICIDS2017 threat results do not measure VPN detection. Use only local, authorized captures with independent ground truth. For example, record separate controlled sessions for video or voice and verify which outer flow carried that activity. Leave mixed or uncertain traffic unlabeled.
+
+Download each analyzed report as JSON and create a CSV beside the files with columns `report,key,label,split,session`. Copy each key exactly from the report. Example rows illustrate the format only.
+
+```csv
+report,key,label,split,session
+one.json,UDP 192.0.2.1:50001 <-> 203.0.113.1:29310,vpn/video,train,s1
+two.json,TCP 192.0.2.1:50110 <-> 203.0.113.2:443,direct,train,s2
+```
+
+Add independent test sessions with every class and many examples per class. Use `direct` and `vpn` for binary training or `direct` and specific classes like `vpn/video` and `vpn/voice`. Keep sessions, duplicate traffic and related devices separate across splits. Assign each session to either `train` or `test`. Only TCP/UDP flows with five or more packets and positive duration qualify.
+
+Run `python scripts/train_tunnel.py path/to/labels.csv` from the project root. This replaces the optional local weights in `models/tunnel-local.json`. The script fits standardized logistic regression to 11 log-transformed duration, gap, packet count, direction, payload size and rate features. It prints per-class precision, recall and F1 on your test sessions. Review the metrics on independent networks before relying on the estimates. Remove the local weights to disable inference.
+
+New analyses show the experimental score in flow details. The score sums the weights assigned to VPN classes. A category is shown only if its model score reaches 0.8. These scores are uncalibrated. They cannot establish the identity of a hidden application and never change packet labels or exports. Historical reports retain their original results.
+
+Header references include [WireGuard](https://www.wireguard.com/protocol/), [OpenVPN](https://community.openvpn.net/Archived/SecurityOverview), [IKEv2](https://www.rfc-editor.org/rfc/rfc7296) and [UDP encapsulation of ESP](https://www.rfc-editor.org/rfc/rfc3948).

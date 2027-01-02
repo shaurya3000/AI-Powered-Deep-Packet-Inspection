@@ -29,7 +29,7 @@ def classifier():
 
 
 def predict(report):
-    flows=[f for f in report['flows'] if f['protocol'] in ('TCP','UDP')]
+    flows=[f for f in report['flows'] if not f.get('tunnel') and f['protocol'] in ('TCP','UDP')]
     report['ids']={'model':'XGBoost · CICIDS2017','counts':{},'scored':len(flows)}
     if not flows:
         return

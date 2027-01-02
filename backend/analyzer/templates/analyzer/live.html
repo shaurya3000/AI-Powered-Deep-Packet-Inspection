@@ -35,6 +35,8 @@
 <div><h3>Protocols</h3><div id="protocols"></div></div></div>
 <p class="hint" id="account-note"></p>
 <h2>Last 15 seconds of capture</h2>
+<h3>VPN indicators</h3><div id="vpn-live" style="overflow-wrap:anywhere"></div>
+<small>Outer headers only. Inner applications are unknown. A missing match does not rule out a VPN.</small>
 <div class="split"><div>
 <details><summary style="color:var(--accent);cursor:pointer">Identification evidence</summary>
 <div id="evidence"></div><small>Earlier hostname means this flow previously showed a service name. DNS estimates are tentative. Shared addresses can belong to multiple services. Port hints alone cannot identify a website.</small></details></div>
@@ -52,4 +54,4 @@
 #monitor .breakdown progress{grid-column:1/-1;width:100%;height:7px;accent-color:var(--accent)}
 @media(max-width:760px){#monitor .metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
 #monitor button:disabled{opacity:.42;cursor:default}#monitor .metrics strong{font-size:clamp(20px,4vw,30px)}#monitor label{min-width:0}#monitor [hidden]{display:none}</style>
-<script defer src="{% static 'analyzer/live.js' %}?v=077"></script>
+<script defer src="{% static 'analyzer/live.js' %}?assets=tunnels"></script>

@@ -168,3 +168,16 @@ class AccountingTests(SimpleTestCase):
                 self.s.inspect_window()
                 self.assertEqual(self.s.snapshot(True),self.s.snapshot())
                 self.assertEqual(self.check_counts(4)['session_apps'],{'GitHub':4})
+
+    def test_tunnel_window_and_session_totals(self):
+        raw=(ROOT/'captures/vpn.pcap').read_bytes()
+        pos=24
+        while pos<len(raw):
+            length=int.from_bytes(raw[pos+8:pos+12],'little')
+            self.add(1,raw[pos+16:pos+16+length])
+            pos+=16+length
+        self.s.inspect_window()
+        self.s.inspect_window()
+        status=self.check_counts(15)
+        self.assertEqual(status['summary']['vpn']['flows'],5)
+        self.assertEqual(status['session_apps']['WireGuard'],6)
